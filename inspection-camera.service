@@ -1,0 +1,16 @@
+[Unit]
+Description=Salt inspection camera and ThingsBoard MQTT bridge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=pi
+SupplementaryGroups=video
+WorkingDirectory=/home/pi/Desktop/New_pro/demo_app
+ExecStart=/bin/bash /home/pi/Desktop/New_pro/demo_app/run_inspection.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

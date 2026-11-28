@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Vehicle Controller</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════ HEADER ══════════════════════════════════════════ -->
+<header>
+  <div class="header-left">
+    <span class="app-icon">🚗</span>
+    <span class="app-title">ESP32 Vehicle Controller</span>
+  </div>
+  <div class="header-right">
+    <span class="status-badge" id="tbStatus">⚫ ThingsBoard</span>
+    <span class="status-badge" id="pyStatus">⚫ Salt AI</span>
+    <span class="status-badge" id="streamStatus">⚫ Stream</span>
+  </div>
+</header>
+
+<!-- ═══════════════════════ MAIN LAYOUT ═════════════════════════════════════ -->
+<main>
+
+  <!-- ───────────── LEFT: Video + salt detection ─────────────────────────── -->
+  <section class="video-panel">
+
+    <!-- Stream URL bar -->
+    <div class="stream-bar">
+      <label for="streamUrl">Pi Stream URL</label>
+      <input id="streamUrl" type="text"
+             value="http://192.168.137.80:5800/stream"
+             readonly />
+      <button id="btnConnect" class="btn btn-primary">Connect</button>
+      <button id="btnDisconnect" class="btn btn-ghost" disabled>Disconnect</button>
+    </div>
+
+    <!-- Video area -->
+    <div class="video-wrapper" id="videoWrapper">
+      <img id="streamImg" alt="" />
+      <canvas id="captureCanvas" style="display:none"></canvas>
+      <div class="video-placeholder" id="videoPlaceholder">
+        <span>📷</span>
+        <p>Enter the Raspberry Pi stream URL above and click Connect</p>
+      </div>
+      <!-- Salt detection overlay -->
+      <div class="salt-overlay" id="saltOverlay" style="display:none">
+        <div class="salt-badge" id="saltBadge">–</div>
+        <div class="salt-detail" id="saltDetail"></div>
+      </div>
+    </div>
+
+    <!-- Detection controls -->
+    <div class="detect-bar">
+      <label class="toggle-label">
+        <input type="checkbox" id="chkAutoDetect" checked />
+        <span class="toggle-track"></span>
+        Auto Salt Detection
+      </label>
+      <span style="color:#888;font-size:12px">Interval:</span>
+      <input id="detectInterval" type="number" value="2" min="1" max="30"
+             style="width:56px" /> <span style="color:#888;font-size:12px">s</span>
+      <button id="btnDetectNow" class="btn btn-accent" style="margin-left:auto">
+        🔍 Detect Now
+      </button>
+    </div>
+
+    <!-- Detection boxes canvas overlay (drawn on top) -->
+    <canvas id="boxCanvas" style="display:none;position:absolute;pointer-events:none"></canvas>
+
+  </section>
+
+  <!-- ───────────── RIGHT: ThingsBoard controls ──────────────────────────── -->
+  <aside class="control-panel">
+
+    <!-- ── Connection ──────────────────────────────────────────────────── -->
+    <div class="card" id="cardConn">
+      <div class="card-title">🔗 ThingsBoard Connection</div>
+      <div class="field-row">
+        <label>Email</label>
+        <input id="tbEmail" type="text" placeholder="Email ThingsBoard EU" />
+      </div>
+      <div class="field-row">
+        <label>Password</label>
+        <input id="tbPassword" type="password" placeholder="Mật khẩu tài khoản ThingsBoard EU" />
+      </div>
+      <div class="field-row">
+        <label>Device ID</label>
+        <input id="tbDeviceId" type="text" placeholder="Device ID ESP32 trên tenant EU" />
+      </div>
+      <div class="btn-row">
+        <button id="btnTbLogin" class="btn btn-primary" style="flex:1">Login</button>
+        <button id="btnTbLogout" class="btn btn-ghost" style="flex:1" disabled>Logout</button>
+      </div>
+      <div id="tbMsg" class="info-msg"></div>
+    </div>
+
+    <!-- ── Mode ────────────────────────────────────────────────────────── -->
+    <div class="card" id="cardMode">
+      <div class="card-title">⚙ Operation Mode</div>
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="auto"  id="btnModeAuto">AUTO</button>
+        <button class="mode-tab"        data-mode="manual" id="btnModeManual">MANUAL</button>
+      </div>
+
+      <!-- Auto-mode settings -->
+      <div id="autoSettings">
+        <div class="section-label mt">Tọa độ mục tiêu AUTO (mm)</div>
+        <div class="acquy-pos-grid">
+          <div class="acquy-pos-row">
+            <span class="acquy-pos-label">Điểm 1</span>
+            <input id="acquy1X" type="number" value="400" min="-3000" max="3000" placeholder="X mm" />
+            <input id="acquy1Y" type="number" value="400" min="-3000" max="3000" placeholder="Y mm" />
+          </div>
+          <div class="acquy-pos-row">
+            <span class="acquy-pos-label">Điểm 2</span>
+            <input id="acquy2X" type="number" value="800" min="-3000" max="3000" placeholder="X mm" />
+            <input id="acquy2Y" type="number" value="400" min="-3000" max="3000" placeholder="Y mm" />
+          </div>
+          <div class="acquy-pos-row">
+            <span class="acquy-pos-label">Điểm 3</span>
+            <input id="acquy3X" type="number" value="400" min="-3000" max="3000" placeholder="X mm" />
+            <input id="acquy3Y" type="number" value="-400" min="-3000" max="3000" placeholder="Y mm" />
+          </div>
+        </div>
+        <div class="field-row">
+          <label>Ngưỡng gas (ADC)</label>
+          <input id="gasThreshold" type="number" value="2000" min="0" max="4095" />
+        </div>
+        <div class="field-row">
+          <label>Lịch chạy (tùy chọn)</label>
+          <input id="runAtDatetime" type="datetime-local" />
+        </div>
+        <div class="btn-row mt">
+          <button id="btnSendAuto" class="btn btn-primary" style="flex:1">
+            Lưu cấu hình
+          </button>
+          <button id="btnAutoStartNow" class="btn btn-success" style="flex:1">
+            ▶ Lưu và chạy AUTO
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual controls -->
+      <div id="manualSettings" style="display:none">
+        <div class="section-label">Tọa độ đích MANUAL (mm)</div>
+        <div class="acquy-pos-row">
+          <span class="acquy-pos-label">Đích</span>
+          <input id="manualX" type="number" value="400" min="-3000" max="3000" placeholder="X mm" />
+          <input id="manualY" type="number" value="400" min="-3000" max="3000" placeholder="Y mm" />
+        </div>
+        <div class="btn-row mt">
+          <button id="btnSendManual" class="btn btn-primary" style="flex:1">Lưu tọa độ</button>
+          <button id="btnManualStart" class="btn btn-success" style="flex:1">▶ Lưu và chạy</button>
+        </div>
+      </div>
+      <div class="btn-row mt">
+        <button id="btnStopRobot" class="btn btn-danger" style="flex:1">■ Dừng robot</button>
+      </div>
+
+      <div id="modeMsg" class="info-msg"></div>
+    </div>
+
+    <!-- ── 2D Map ───────────────────────────────────────────────────────── -->
+    <div class="card" id="cardMap">
+      <div class="card-title">🗺 Bản đồ tọa độ (mm) <span class="map-size-badge">±3000</span></div>
+      <div class="map-acquy-tabs" id="mapAcquyTabs">
+        <button class="map-acquy-tab active" data-idx="0">Acquy 1</button>
+        <button class="map-acquy-tab" data-idx="1">Acquy 2</button>
+        <button class="map-acquy-tab" data-idx="2">Acquy 3</button>
+      </div>
+      <div class="map-wrapper">
+        <canvas id="acquyMapCanvas" width="280" height="280"></canvas>
+      </div>
+      <div class="map-legend">
+        <span class="map-legend-item"><span class="legend-dot target"></span> Mục tiêu</span>
+        <span class="map-legend-item"><span class="legend-dot actual"></span> Vị trí thực</span>
+      </div>
+      <p class="hint-text map-hint">Chọn Acquy rồi click trên bản đồ để đặt mục tiêu (AUTO)</p>
+    </div>
+
+    <!-- ── Telemetry ────────────────────────────────────────────────────── -->
+    <div class="card">
+      <div class="card-title">📊 Device Telemetry
+        <button id="btnRefreshTelemetry" class="btn btn-ghost btn-sm" style="margin-left:auto">↻</button>
+      </div>
+      <div id="telemetryStatus" class="telemetry-status">
+        <div class="status-row">
+          <span class="status-key">State</span>
+          <span class="status-val" id="telState">–</span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">Mode</span>
+          <span class="status-val" id="telMode">–</span>
+        </div>
+        <div class="status-row">
+          <span class="status-key">Gas</span>
+          <span class="status-val" id="telGas">–</span>
+        </div>
+      </div>
+      <details class="tel-raw-details">
+        <summary>Raw telemetry</summary>
+        <div id="telemetryTable" class="telemetry-table">
+          <span class="dim">Not connected</span>
+        </div>
+      </details>
+    </div>
+
+    <!-- ── Shared Attributes read-back ──────────────────────────────────── -->
+    <div class="card">
+      <div class="card-title">📋 Shared Attributes
+        <button id="btnRefreshAttrs" class="btn btn-ghost btn-sm" style="margin-left:auto">↻</button>
+      </div>
+      <div id="attrsTable" class="telemetry-table">
+        <span class="dim">Not connected</span>
+      </div>
+    </div>
+
+  </aside>
+
+</main>
+
+<!-- ═══════════════════════ FOOTER ══════════════════════════════════════════ -->
+<footer>
+  <span id="footerLog">Ready</span>
+  <span id="fpsLabel" style="margin-left:auto"></span>
+</footer>
+
+<script src="renderer.js"></script>
+</body>
+</html>

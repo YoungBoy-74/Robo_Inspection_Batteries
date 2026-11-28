@@ -1,0 +1,23 @@
+{
+  "name": "esp32-vehicle-controller",
+  "version": "1.0.0",
+  "description": "ESP32 Vehicle Controller with Salt Detection & ThingsBoard",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "install-deps": "npm install"
+  },
+  "dependencies": {
+    "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "electron": "^29.0.0"
+  },
+  "build": {
+    "appId": "com.datn.vehicle-controller",
+    "productName": "Vehicle Controller",
+    "win": {
+      "target": "nsis"
+    }
+  }
+}
